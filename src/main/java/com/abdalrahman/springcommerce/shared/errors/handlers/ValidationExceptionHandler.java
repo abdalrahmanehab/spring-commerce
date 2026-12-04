@@ -5,6 +5,7 @@ import com.abdalrahman.springcommerce.shared.errors.models.GenericResponse;
 import com.abdalrahman.springcommerce.shared.utils.enums.SortDirection;
 import com.abdalrahman.springcommerce.shared.utils.time.TimeHelper;
 import jakarta.validation.ConstraintViolationException;
+import org.springframework.data.core.PropertyReferenceException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -59,6 +60,16 @@ public class ValidationExceptionHandler {
                 1005,
                 TimeHelper.currentTimeStamp(),
                 new ErrorResponse("MalformedJsonError", "Invalid request body or enum value")
+        );
+    }
+
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    @ExceptionHandler(PropertyReferenceException.class)
+    public GenericResponse<ErrorResponse> handlePropertyReferenceException(PropertyReferenceException e) {
+        return new GenericResponse<>(
+                1006,
+                TimeHelper.currentTimeStamp(),
+                new ErrorResponse("InvalidSortPropertyError", e.getMessage())
         );
     }
 }

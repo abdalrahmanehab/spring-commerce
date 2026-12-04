@@ -1,18 +1,19 @@
 package com.abdalrahman.springcommerce.order.controller;
 
-import com.abdalrahman.springcommerce.order.Order;
 import com.abdalrahman.springcommerce.order.dtos.OrderResponse;
 import com.abdalrahman.springcommerce.order.dtos.UpdateOrderRequest;
 import com.abdalrahman.springcommerce.order.service.OrderService;
 import com.abdalrahman.springcommerce.security.CurrentUser;
+import com.abdalrahman.springcommerce.shared.errors.models.PageResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/orders")
@@ -31,8 +32,10 @@ public class OrderController {
 
     @GetMapping
     @ResponseStatus(HttpStatus.OK)
-    public List<OrderResponse> getMyOrders() {
-        return orderService.getByUserId(currentUser.id());
+    public PageResponse<OrderResponse> getMyOrders(
+            @PageableDefault(size = 10, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable
+    ) {
+        return orderService.getByUserId(currentUser.id(), pageable);
     }
 
     @GetMapping("/{orderId}")
@@ -45,8 +48,9 @@ public class OrderController {
 
     @GetMapping("/user/{userId}")
     @ResponseStatus(HttpStatus.OK)
-    public List<OrderResponse> getByUserId(@PathVariable @Positive final Long userId) {
-        return orderService.getByUserId(userId);
+    public PageResponse<OrderResponse> getByUserId(@PathVariable @Positive final Long userId
+            , @PageableDefault(size = 10, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
+        return orderService.getByUserId(userId, pageable);
     }
 
     @PatchMapping("/{orderId}/status")
@@ -55,5 +59,13 @@ public class OrderController {
             @Valid @RequestBody final UpdateOrderRequest request,
             @PathVariable @Positive final Long orderId) {
         return orderService.updateStatus(orderId, request.getStatus());
+    }
+
+    @GetMapping("/all")
+    @ResponseStatus(HttpStatus.OK)
+    public PageResponse<OrderResponse> getAllOrders(
+            @PageableDefault(size = 10, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable
+    ) {
+        return orderService.getAll(pageable);
     }
 }
