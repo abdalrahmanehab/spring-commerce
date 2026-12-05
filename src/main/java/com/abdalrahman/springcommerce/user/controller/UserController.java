@@ -1,15 +1,17 @@
 package com.abdalrahman.springcommerce.user.controller;
 
 import com.abdalrahman.springcommerce.security.CurrentUser;
+import com.abdalrahman.springcommerce.shared.errors.models.PageResponse;
 import com.abdalrahman.springcommerce.user.dtos.UserResponse;
 import com.abdalrahman.springcommerce.user.service.UserService;
 import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.Collection;
 
 @RestController
 @RequestMapping("/api/v1/users")
@@ -28,8 +30,10 @@ public class UserController {
 
     @GetMapping
     @ResponseStatus(HttpStatus.OK)
-    public Collection<UserResponse> getAll() {
-        return userService.getAll();
+    public PageResponse<UserResponse> getAll(
+            @PageableDefault(size = 10, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable
+    ) {
+        return userService.getAll(pageable);
     }
 
     @GetMapping("/{id}")

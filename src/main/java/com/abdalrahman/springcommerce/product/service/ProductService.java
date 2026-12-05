@@ -5,10 +5,10 @@ import com.abdalrahman.springcommerce.product.dtos.ProductResponse;
 import com.abdalrahman.springcommerce.shared.errors.exceptions.DuplicateSkuException;
 import com.abdalrahman.springcommerce.shared.errors.exceptions.InsufficientStockException;
 import com.abdalrahman.springcommerce.shared.errors.exceptions.ResourceNotFoundException;
-import com.abdalrahman.springcommerce.shared.utils.enums.SortDirection;
+import com.abdalrahman.springcommerce.shared.errors.models.PageResponse;
+import org.springframework.data.domain.Pageable;
 
 import java.math.BigDecimal;
-import java.util.List;
 
 public interface ProductService {
 
@@ -18,13 +18,12 @@ public interface ProductService {
 
     ProductResponse getBySku(String sku) throws ResourceNotFoundException;
 
-    List<ProductResponse> getAll();
-
-    List<ProductResponse> getAllByBrand(String brand);
-
-    List<ProductResponse> getAllInPriceRange(BigDecimal min, BigDecimal max);
-
-    List<ProductResponse> getAllSortedByPrice(SortDirection direction);
+    PageResponse<ProductResponse> getAll(
+            String brand,
+            BigDecimal minPrice,
+            BigDecimal maxPrice,
+            Pageable pageable
+    );
 
     ProductResponse update(Long id, ProductRequest request) throws ResourceNotFoundException, DuplicateSkuException;
 

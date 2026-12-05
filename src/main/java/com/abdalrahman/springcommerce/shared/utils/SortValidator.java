@@ -25,7 +25,7 @@ public final class SortValidator {
         for(Sort.Order sort : list){
             if(!allowedFields.contains(sort.getProperty())){
                 throw new InvalidSortPropertyException(
-                        "Sorting by " + sort.getProperty() + " is nit allowed. Allowed: " + allowedFields
+                        "Sorting by " + sort.getProperty() + " is not allowed. Allowed: " + allowedFields
                 );
             }
         }

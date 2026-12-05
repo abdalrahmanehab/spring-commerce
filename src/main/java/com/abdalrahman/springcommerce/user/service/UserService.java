@@ -1,9 +1,9 @@
 package com.abdalrahman.springcommerce.user.service;
 
+import com.abdalrahman.springcommerce.shared.errors.models.PageResponse;
 import com.abdalrahman.springcommerce.user.dtos.RegisterRequest;
 import com.abdalrahman.springcommerce.user.dtos.UserResponse;
-
-import java.util.Collection;
+import org.springframework.data.domain.Pageable;
 
 public interface UserService {
 
@@ -13,7 +13,7 @@ public interface UserService {
 
     UserResponse getByEmail(String email);
 
-    Collection<UserResponse> getAll();
+    PageResponse<UserResponse> getAll(Pageable pageable);
 
     void delete(Long id);
 

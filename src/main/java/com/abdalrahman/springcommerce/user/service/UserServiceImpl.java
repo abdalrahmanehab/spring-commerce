@@ -2,6 +2,8 @@ package com.abdalrahman.springcommerce.user.service;
 
 import com.abdalrahman.springcommerce.shared.errors.exceptions.DuplicateEmailException;
 import com.abdalrahman.springcommerce.shared.errors.exceptions.ResourceNotFoundException;
+import com.abdalrahman.springcommerce.shared.errors.models.PageResponse;
+import com.abdalrahman.springcommerce.shared.utils.SortValidator;
 import com.abdalrahman.springcommerce.shared.utils.mapper.UserMapper;
 import com.abdalrahman.springcommerce.user.Role;
 import com.abdalrahman.springcommerce.user.User;
@@ -10,10 +12,11 @@ import com.abdalrahman.springcommerce.user.dtos.UserResponse;
 import com.abdalrahman.springcommerce.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-
-import java.util.List;
+import org.springframework.transaction.annotation.Transactional;
 
 @Slf4j
 @Service
@@ -56,11 +59,13 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
-    public List<UserResponse> getAll() {
-        return userRepository.findAll().stream()
-                .map(UserMapper::toUserResponse)
-                .toList();
+    @Transactional(readOnly = true)
+    public PageResponse<UserResponse> getAll(Pageable pageable) {
+        SortValidator.validate(pageable);
+        Page<UserResponse> page = userRepository.findAll(pageable)
+                .map(UserMapper::toUserResponse);
 
+        return PageResponse.from(page);
     }
 
     @Override
