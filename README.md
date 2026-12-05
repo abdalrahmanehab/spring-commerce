@@ -1,11 +1,21 @@
-# spring-commerce
+<h1 align="center">Spring Commerce</h1>
 
-[![Java](https://img.shields.io/badge/Java-21-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)](#)
-[![Spring Boot](https://img.shields.io/badge/Spring_Boot-4-6DB33F?style=for-the-badge&logo=springboot&logoColor=white)](#)
-[![Spring Security](https://img.shields.io/badge/Spring_Security-6DB33F?style=for-the-badge&logo=springsecurity&logoColor=white)](#)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)](#)
-[![Liquibase](https://img.shields.io/badge/Liquibase-2962FF?style=for-the-badge&logo=liquibase&logoColor=white)](#)
-[![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)](#)
+<p align="center">A modular e-commerce REST API built with Java and Spring Boot.</p>
+
+<p align="center">
+  <img alt="Spring Commerce REST API" src="https://img.shields.io/badge/SPRING_COMMERCE-REST_API-183153?style=for-the-badge&logo=spring&logoColor=white">
+</p>
+
+<p align="center">
+  <img alt="Java 21" src="https://img.shields.io/badge/Java-21-ED8B00?style=flat-square&logo=openjdk&logoColor=white">
+  <img alt="Spring Boot 4" src="https://img.shields.io/badge/Spring_Boot-4-6DB33F?style=flat-square&logo=springboot&logoColor=white">
+  <img alt="Spring Security" src="https://img.shields.io/badge/Spring_Security-6DB33F?style=flat-square&logo=springsecurity&logoColor=white">
+  <img alt="JWT" src="https://img.shields.io/badge/JWT-000000?style=flat-square&logo=jsonwebtokens&logoColor=white">
+  <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white">
+  <img alt="QueryDSL 5.1" src="https://img.shields.io/badge/QueryDSL-5.1-007ACC?style=flat-square">
+  <img alt="Liquibase" src="https://img.shields.io/badge/Liquibase-2962FF?style=flat-square&logo=liquibase&logoColor=white">
+  <img alt="Docker" src="https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white">
+</p>
 
 An e-commerce REST API built with **Java 21** and **Spring Boot 4**.
 
@@ -13,7 +23,7 @@ Designed as a **package-by-feature modular monolith**: each domain module keeps 
 
 ## Key Features
 
-- **Product Catalog & Inventory:** Full CRUD operations, filtering by brand or price range, price sorting, and **optimistic locking** (`@Version`) that guards stock updates against lost updates under concurrent writes.
+- **Product Catalog & Inventory:** Full CRUD operations, dynamic QueryDSL filtering (`brand`, `minPrice`, `maxPrice`), pagination with validated sorting, and **optimistic locking** (`@Version`) that guards stock updates against lost updates under concurrent writes.
 - **Shopping Cart:** Lazy cart creation, stock availability checks, automatic quantity merging, per-request quantity validation (1-1000), and live total calculation without storing prices in the cart table.
 - **Order Management:** Atomic checkout in a single transaction (stock deduction, price and product name snapshots, cart clearing), an order status state machine with validated transitions, and automatic stock restoration on cancellation.
 - **Authentication & Role-Based Security:** Stateless **JWT** authentication with **Spring Security**, **BCrypt** password hashing, role-based access control (`ADMIN` / `CUSTOMER`), and ownership checks (`CurrentUser`) to prevent IDOR across cart and order endpoints.
@@ -186,7 +196,7 @@ This repository includes a ready-to-use Postman collection.
 | Method | Endpoint | Access | Description |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/v1/users/me` | Authenticated | Retrieve the current authenticated user's profile |
-| `GET` | `/api/v1/users` | Admin | Retrieve all users |
+| `GET` | `/api/v1/users` | Admin | Retrieve all users (paginated) |
 | `GET` | `/api/v1/users/{id}` | Admin | Retrieve a user by ID |
 | `DELETE` | `/api/v1/users/{id}` | Admin | Delete a user by ID |
 
@@ -195,12 +205,9 @@ This repository includes a ready-to-use Postman collection.
 | Method | Endpoint | Access | Description |
 | :--- | :--- | :--- | :--- |
 | `POST` | `/api/v1/products` | Admin | Create a new product |
-| `GET` | `/api/v1/products` | Public | Retrieve all products |
+| `GET` | `/api/v1/products` | Public | Retrieve products (paginated; optional `brand`, `minPrice`, `maxPrice`, `sort`) |
 | `GET` | `/api/v1/products/id/{id}` | Public | Retrieve a product by ID |
 | `GET` | `/api/v1/products/sku/{sku}` | Public | Retrieve a product by SKU |
-| `GET` | `/api/v1/products/brand/{brand}` | Public | Filter products by brand |
-| `GET` | `/api/v1/products/price-range?min={min}&max={max}` | Public | Filter products within a price range |
-| `GET` | `/api/v1/products/sorted?direction={ASC\|DESC}` | Public | Sort all products by price |
 | `PUT` | `/api/v1/products/{id}` | Admin | Update an existing product |
 | `DELETE` | `/api/v1/products/{id}` | Admin | Delete a product by ID |
 | `DELETE` | `/api/v1/products` | Admin | Delete all products |
@@ -220,10 +227,14 @@ This repository includes a ready-to-use Postman collection.
 | Method | Endpoint | Access | Description |
 | :--- | :--- | :--- | :--- |
 | `POST` | `/api/v1/orders` | Authenticated | Place an order from the current user's cart |
-| `GET` | `/api/v1/orders` | Authenticated | Retrieve the current user's order history |
+| `GET` | `/api/v1/orders` | Authenticated | Retrieve the current user's order history (paginated) |
 | `GET` | `/api/v1/orders/{orderId}` | Owner / Admin | Retrieve an order by ID |
-| `GET` | `/api/v1/orders/user/{userId}` | Admin | Retrieve orders for a specific user |
+| `GET` | `/api/v1/orders/user/{userId}` | Admin | Retrieve orders for a specific user (paginated) |
 | `PATCH` | `/api/v1/orders/{orderId}/status` | Admin | Update order status (including cancellation) |
+
+### Pagination and Sorting
+
+Paginated endpoints accept `page`, `size`, and `sort` query parameters. Pages are zero-based; the defaults are `page=0`, `size=10`, and `sort=createdAt,desc`. For example, `/api/v1/products?page=0&size=20&sort=price,asc` returns the first 20 products ordered by price. Product sorting supports `id`, `price`, `name`, and `createdAt`; user and order sorting supports `id` and `createdAt`. Unsupported sort fields are rejected.
 
 ## Profiles
 
@@ -240,7 +251,8 @@ Activate a specific profile via `-Dspring-boot.run.profiles=<profile>` or `SPRIN
 - [x] Optimistic locking on products and orders, input validation hardening, externalized DB credentials
 - [ ] Idempotent checkout, so client retries or double-clicks cannot create duplicate orders or double-deduct stock
 - [ ] Security integration tests (role enforcement and IDOR checks)
-- [ ] Product pagination and OpenAPI documentation
+- [x] Pagination, sort validation, and QueryDSL product filtering
+- [ ] OpenAPI / Swagger documentation
 - [ ] Integration tests with Testcontainers and a concurrency test for overselling
 - [ ] CI pipeline with GitHub Actions
 - [ ] Semantic product search with Spring AI (deferred; not a current priority)

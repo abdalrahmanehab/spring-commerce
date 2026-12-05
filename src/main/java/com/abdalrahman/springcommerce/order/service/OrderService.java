@@ -6,8 +6,8 @@ import com.abdalrahman.springcommerce.shared.errors.exceptions.EmptyCartExceptio
 import com.abdalrahman.springcommerce.shared.errors.exceptions.InsufficientStockException;
 import com.abdalrahman.springcommerce.shared.errors.exceptions.InvalidOrderStateException;
 import com.abdalrahman.springcommerce.shared.errors.exceptions.ResourceNotFoundException;
-
-import java.util.List;
+import com.abdalrahman.springcommerce.shared.errors.models.PageResponse;
+import org.springframework.data.domain.Pageable;
 
 public interface OrderService {
 
@@ -16,7 +16,10 @@ public interface OrderService {
 
     OrderResponse getById(Long orderId) throws ResourceNotFoundException;
 
-    List<OrderResponse> getByUserId(Long userId) throws ResourceNotFoundException;
+    PageResponse<OrderResponse> getByUserId(Long userId, Pageable pageable)
+            throws ResourceNotFoundException;
+
+    PageResponse<OrderResponse> getAll(Pageable pageable);
 
     OrderResponse updateStatus(Long orderId, OrderStatus newStatus)
             throws ResourceNotFoundException, InvalidOrderStateException;

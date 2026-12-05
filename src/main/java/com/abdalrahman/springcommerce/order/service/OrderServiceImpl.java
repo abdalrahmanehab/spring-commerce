@@ -14,14 +14,16 @@ import com.abdalrahman.springcommerce.shared.errors.exceptions.EmptyCartExceptio
 import com.abdalrahman.springcommerce.shared.errors.exceptions.InsufficientStockException;
 import com.abdalrahman.springcommerce.shared.errors.exceptions.InvalidOrderStateException;
 import com.abdalrahman.springcommerce.shared.errors.exceptions.ResourceNotFoundException;
+import com.abdalrahman.springcommerce.shared.errors.models.PageResponse;
+import com.abdalrahman.springcommerce.shared.utils.SortValidator;
 import com.abdalrahman.springcommerce.shared.utils.mapper.OrderMapper;
 import com.abdalrahman.springcommerce.user.service.UserService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.List;
 
 
 @Service
@@ -75,12 +77,24 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<OrderResponse> getByUserId(Long userId) throws ResourceNotFoundException {
+    public PageResponse<OrderResponse> getByUserId(Long userId, Pageable pageable)
+            throws ResourceNotFoundException {
+        SortValidator.validate(pageable);
         userService.getById(userId);
+        Page<OrderResponse> page = orderRepository.findByUserId(userId, pageable)
+                .map(OrderMapper::toOrderResponse);
 
-        return orderRepository.findByUserIdOrderByCreatedAtDesc(userId).stream()
-                .map(OrderMapper::toOrderResponse)
-                .toList();
+        return PageResponse.from(page);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<OrderResponse> getAll(Pageable pageable) {
+        SortValidator.validate(pageable);
+        Page<OrderResponse> page = orderRepository.findAll(pageable)
+                .map(OrderMapper::toOrderResponse);
+
+        return PageResponse.from(page);
     }
 
     @Override

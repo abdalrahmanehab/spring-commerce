@@ -4,11 +4,9 @@ import com.abdalrahman.springcommerce.order.Order;
 import com.abdalrahman.springcommerce.order.OrderItem;
 import com.abdalrahman.springcommerce.order.dtos.OrderItemResponse;
 import com.abdalrahman.springcommerce.order.dtos.OrderResponse;
-import com.abdalrahman.springcommerce.product.dtos.ProductResponse;
 
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.Map;
 
 public class OrderMapper {
 

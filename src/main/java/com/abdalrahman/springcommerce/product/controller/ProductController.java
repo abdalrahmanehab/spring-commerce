@@ -3,16 +3,17 @@ package com.abdalrahman.springcommerce.product.controller;
 import com.abdalrahman.springcommerce.product.dtos.ProductRequest;
 import com.abdalrahman.springcommerce.product.dtos.ProductResponse;
 import com.abdalrahman.springcommerce.product.service.ProductService;
-import com.abdalrahman.springcommerce.shared.utils.enums.SortDirection;
+import com.abdalrahman.springcommerce.shared.errors.models.PageResponse;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
-import java.util.List;
 
 @Validated
 @RestController
@@ -50,27 +51,14 @@ public class ProductController {
     }
 
     @GetMapping()
-    public List<ProductResponse> findAll() {
-        return productService.getAll();
+    public PageResponse<ProductResponse> getAll(
+            @RequestParam(required = false) final String brand,
+            @RequestParam(required = false) final BigDecimal minPrice,
+            @RequestParam(required = false) final BigDecimal maxPrice,
+            @PageableDefault(size = 10, sort = "createdAt", direction = Sort.Direction.DESC) final Pageable pageable
+    ) {
+        return productService.getAll(brand, minPrice, maxPrice, pageable);
     }
-
-    @GetMapping("/brand/{brand}")
-    public List<ProductResponse> findAllByBrand(@PathVariable String brand) {
-        return productService.getAllByBrand(brand);
-    }
-
-    @GetMapping("/price-range")
-    public List<ProductResponse> findAllInPriceRange(
-            @RequestParam @NotNull BigDecimal min,
-            @RequestParam @NotNull BigDecimal max) {
-        return productService.getAllInPriceRange(min, max);
-    }
-
-    @GetMapping("/sorted")
-    public List<ProductResponse> findAllSortedByPrice(@RequestParam SortDirection direction) {
-        return productService.getAllSortedByPrice(direction);
-    }
-
 
     @DeleteMapping
     @ResponseStatus(HttpStatus.NO_CONTENT)
