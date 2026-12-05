@@ -1,5 +1,6 @@
 package com.abdalrahman.springcommerce.shared.errors.handlers;
 
+import com.abdalrahman.springcommerce.shared.errors.exceptions.InvalidSortPropertyException;
 import com.abdalrahman.springcommerce.shared.errors.models.ErrorResponse;
 import com.abdalrahman.springcommerce.shared.errors.models.GenericResponse;
 import com.abdalrahman.springcommerce.shared.utils.enums.SortDirection;
@@ -64,8 +65,8 @@ public class ValidationExceptionHandler {
     }
 
     @ResponseStatus(HttpStatus.BAD_REQUEST)
-    @ExceptionHandler(PropertyReferenceException.class)
-    public GenericResponse<ErrorResponse> handlePropertyReferenceException(PropertyReferenceException e) {
+    @ExceptionHandler({PropertyReferenceException.class, InvalidSortPropertyException.class})
+    public GenericResponse<ErrorResponse> handleInvalidSortPropertyExceptions(RuntimeException e) {
         return new GenericResponse<>(
                 1006,
                 TimeHelper.currentTimeStamp(),

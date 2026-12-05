@@ -15,6 +15,7 @@ import com.abdalrahman.springcommerce.shared.errors.exceptions.InsufficientStock
 import com.abdalrahman.springcommerce.shared.errors.exceptions.InvalidOrderStateException;
 import com.abdalrahman.springcommerce.shared.errors.exceptions.ResourceNotFoundException;
 import com.abdalrahman.springcommerce.shared.errors.models.PageResponse;
+import com.abdalrahman.springcommerce.shared.utils.SortValidator;
 import com.abdalrahman.springcommerce.shared.utils.mapper.OrderMapper;
 import com.abdalrahman.springcommerce.user.service.UserService;
 import lombok.RequiredArgsConstructor;
@@ -78,6 +79,8 @@ public class OrderServiceImpl implements OrderService {
     @Transactional(readOnly = true)
     public PageResponse<OrderResponse> getByUserId(Long userId, Pageable pageable)
             throws ResourceNotFoundException {
+        SortValidator.validate(pageable);
+        userService.getById(userId);
         Page<OrderResponse> page = orderRepository.findByUserId(userId, pageable)
                 .map(OrderMapper::toOrderResponse);
 
@@ -87,6 +90,7 @@ public class OrderServiceImpl implements OrderService {
     @Override
     @Transactional(readOnly = true)
     public PageResponse<OrderResponse> getAll(Pageable pageable) {
+        SortValidator.validate(pageable);
         Page<OrderResponse> page = orderRepository.findAll(pageable)
                 .map(OrderMapper::toOrderResponse);
 
