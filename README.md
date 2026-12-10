@@ -1,131 +1,137 @@
-<h1 align="center">Spring Commerce</h1>
+<h1>Spring Commerce</h1>
 
-<p align="center">A modular e-commerce REST API built with Java and Spring Boot.</p>
+<p>A modular e-commerce REST API built with Java 21 and Spring Boot 4.</p>
 
-<p align="center">
-  <img alt="Spring Commerce REST API" src="https://img.shields.io/badge/SPRING_COMMERCE-REST_API-183153?style=for-the-badge&logo=spring&logoColor=white">
-</p>
-
-<p align="center">
+<p>
   <img alt="Java 21" src="https://img.shields.io/badge/Java-21-ED8B00?style=flat-square&logo=openjdk&logoColor=white">
-  <img alt="Spring Boot 4" src="https://img.shields.io/badge/Spring_Boot-4-6DB33F?style=flat-square&logo=springboot&logoColor=white">
+  <img alt="Spring Boot 4.1.1" src="https://img.shields.io/badge/Spring_Boot-4.1.1-6DB33F?style=flat-square&logo=springboot&logoColor=white">
   <img alt="Spring Security" src="https://img.shields.io/badge/Spring_Security-6DB33F?style=flat-square&logo=springsecurity&logoColor=white">
   <img alt="JWT" src="https://img.shields.io/badge/JWT-000000?style=flat-square&logo=jsonwebtokens&logoColor=white">
-  <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white">
-  <img alt="QueryDSL 5.1" src="https://img.shields.io/badge/QueryDSL-5.1-007ACC?style=flat-square">
+  <img alt="PostgreSQL 16" src="https://img.shields.io/badge/PostgreSQL-16-4169E1?style=flat-square&logo=postgresql&logoColor=white">
   <img alt="Liquibase" src="https://img.shields.io/badge/Liquibase-2962FF?style=flat-square&logo=liquibase&logoColor=white">
-  <img alt="Docker" src="https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white">
+  <img alt="QueryDSL 5.1" src="https://img.shields.io/badge/QueryDSL-5.1-007ACC?style=flat-square">
+  <img alt="Maven" src="https://img.shields.io/badge/Maven-C71A36?style=flat-square&logo=apachemaven&logoColor=white">
 </p>
 
-An e-commerce REST API built with **Java 21** and **Spring Boot 4**.
+Spring Commerce is the backend of an online store: a product catalog with stock, a per-customer cart, transactional checkout, an order lifecycle, and role-based access for admins and customers.
 
-Designed as a **package-by-feature modular monolith**: each domain module keeps its own presentation, business logic, persistence, and DTO layers, and modules are meant to collaborate through interfaces rather than each other's internals.
+It focuses on the parts of commerce that break under real traffic rather than on CRUD: keeping stock correct when several customers buy the last item at once, keeping order history stable when prices change later, and keeping one customer's cart and orders out of another customer's reach.
 
-## Key Features
+Scope is deliberately narrow: no payment provider, shipping, email, message broker, microservices or frontend, and Docker Compose runs the database only.
 
-- **Product Catalog & Inventory:** Full CRUD operations, dynamic QueryDSL filtering (`brand`, `minPrice`, `maxPrice`), pagination with validated sorting, and **optimistic locking** (`@Version`) that guards stock updates against lost updates under concurrent writes.
-- **Shopping Cart:** Lazy cart creation, stock availability checks, automatic quantity merging, per-request quantity validation (1-1000), and live total calculation without storing prices in the cart table.
-- **Order Management:** Atomic checkout in a single transaction (stock deduction, price and product name snapshots, cart clearing), an order status state machine with validated transitions, and automatic stock restoration on cancellation.
-- **Authentication & Role-Based Security:** Stateless **JWT** authentication with **Spring Security**, **BCrypt** password hashing, role-based access control (`ADMIN` / `CUSTOMER`), and ownership checks (`CurrentUser`) to prevent IDOR across cart and order endpoints.
-- **Centralized Exception Handling:** Unified interception of domain, security, and validation errors, returning structured error responses for the cases it covers.
+## Project structure
 
-## Project Structure
+A package-by-feature modular monolith: one Spring Boot service where each business module owns its controller, service, repository, entities and DTOs.
 
 ```
 src/main/java/com/abdalrahman/springcommerce/
-├── auth/
-│   ├── controller/
-│   ├── service/
-│   └── dtos/
-├── cart/
-│   ├── controller/
-│   ├── service/
-│   ├── repository/
-│   ├── dtos/
-│   ├── Cart.java
-│   └── CartItem.java
-├── order/
-│   ├── controller/
-│   ├── service/
-│   ├── repository/
-│   ├── dtos/
-│   ├── Order.java
-│   ├── OrderItem.java
-│   └── OrderStatus.java
-├── product/
-│   ├── controller/
-│   ├── service/
-│   ├── repository/
-│   ├── dtos/
-│   └── Product.java
-├── user/
-│   ├── controller/
-│   ├── service/
-│   ├── repository/
-│   ├── dtos/
-│   ├── User.java
-│   └── Role.java
-├── security/
-│   ├── CurrentUser.java
-│   ├── JwtAuthenticationFilter.java
-│   ├── JwtService.java
-│   ├── RestSecurityErrorHandler.java
-│   └── SecurityConfig.java
-└── shared/
-    ├── errors/
-    └── utils/
+├── auth/          # login, token issuance
+├── user/          # accounts, roles
+├── product/       # catalog, stock, QueryDSL filtering
+├── cart/          # cart and cart items
+├── order/         # checkout, order items, status machine
+├── security/      # JWT filter, service, current user, security errors
+└── shared/        # error models and handlers, mappers, paging, sort validator
+src/main/resources/
+├── application*.properties
+├── validations.properties        # validation messages, resolved through the message source
+└── db/changelog/                 # Liquibase changelogs
+src/test/java/com/abdalrahman/springcommerce/
+└── SpringCommerceApplicationTests.java
+docs/
+└── erd.png
+postman/
+└── spring-commerce.postman_collection.json
 ```
 
-## Design Decisions
+## Architecture
 
-- **Cart is mutable, order history is snapshotted.** The cart shows live prices computed from the catalog. Each order item stores `price_at_purchase` and `product_name`, so order history never changes when the catalog does.
-- **Atomic checkout.** `placeOrder` runs in one transaction. If any item is out of stock, the whole operation rolls back and the cart and stock are left untouched.
-- **Overselling protection.** Stock changes go through `ProductService` and are guarded by `@Version` optimistic locking on `Product`, so a conflicting concurrent update fails instead of silently overwriting.
-- **Concurrent order status changes.** `Order` also carries `@Version`, intended to stop two simultaneous transitions (for example, a cancellation and a shipment) from both silently succeeding. This behavior is not yet covered by an automated test.
-- **Order state machine.** Allowed transitions: `PENDING` to `CONFIRMED` to `SHIPPED` to `DELIVERED`. Cancellation is allowed only from `PENDING` or `CONFIRMED`, and it restores stock. Status changes, including cancellation, are performed by an admin through the status endpoint; there is no customer self-service cancellation.
-- **Stateless JWT & IDOR prevention.** Cart and order endpoints resolve the authenticated user directly from the JWT via `CurrentUser` instead of accepting `userId` in the URL, and order lookups enforce owner-or-admin checks.
-- **Module boundaries.** Modules are designed to talk to each other through service interfaces rather than repositories, and Cart and Order reference users and products by id, not by entity. These boundaries are a convention, not enforced by tooling.
-- **Database as the last line of defense.** Uniqueness invariants such as one cart per user and one row per product per cart are enforced with database constraints, not only in code.
+A request follows the same path through the application, regardless of which module handles it:
 
-## Database Schema
+```mermaid
+flowchart TD
+    A["HTTP /commerce/api/v1/**"] --> B["JwtAuthenticationFilter<br/>reads the bearer token, reloads the user and its authorities"]
+    B --> C["SecurityFilterChain<br/>path and method rules: public, authenticated, ADMIN"]
+    C --> D["Controller<br/>@Valid request DTO to service to response DTO"]
+    D --> E["Service<br/>business rules, ownership checks, @Transactional boundaries"]
+    E --> F["Spring Data JPA / QueryDSL"]
+    F --> G[("PostgreSQL<br/>schema owned by Liquibase")]
+    D -.exceptions.-> H["@RestControllerAdvice<br/>maps every exception to the shared error envelope"]
+```
+
+| Module | Responsibility | Rules it owns |
+| :--- | :--- | :--- |
+| `auth` | Registration and login | Registration always creates a `CUSTOMER`; login issues a stateless JWT |
+| `user` | Customer and admin accounts | Admin-only listing and deletion, `GET /users/me` for self-service |
+| `product` | Catalog and stock | Unique SKU, price and quantity validation, dynamic filtering, sort whitelist |
+| `cart` | Per-customer basket | One cart per user, quantity merge, stock check on every change, totals computed from the catalog |
+| `order` | Checkout and lifecycle | Atomic stock reservation, price snapshots, validated status transitions, stock restore on cancellation |
+| `security` | JWT, roles, current user | Token parsing, role mapping, owner-or-admin checks |
+| `shared` | Errors, paging, mapping, sorting | One error envelope, one page envelope, one sort whitelist |
+
+**Module boundaries.** Modules talk to each other through service interfaces, never through each other's repositories, and `cart` and `order` reference users and products by id rather than holding entity references. The boundaries are a convention enforced in review, not by tooling.
+
+**Who the caller is.** Customer endpoints never take a userId from the URL. CurrentUser resolves the caller from the JWT on every request, and order reads go through an owner-or-admin check (only admin endpoints like /orders/user/{userId} accept a target user id).
+
+## Domain model
 
 ![Database ERD](docs/erd.png)
 
-## Getting Started
+| Table | Holds | Notable constraints |
+| :--- | :--- | :--- |
+| `users` | Account, BCrypt password hash, role | Unique email |
+| `products` | Catalog entry, stock, `version` | Unique SKU, `price DECIMAL(10,2)`, optimistic-lock `version` |
+| `carts` | One cart per customer | `user_id` unique, cascade delete with the user |
+| `cart_items` | Product, quantity | One row per product per cart, cascade delete with the cart |
+| `orders` | Owner, status, `total_price`, `version` | `version` for concurrent status changes |
+| `order_items` | Product id, product name, quantity, `price_at_purchase` | Immutable history, survives catalog edits |
+
+Two details matter more than the columns:
+
+- **The cart stores no prices.** Cart totals are computed from the catalog on every read, so a cart always reflects current prices.
+- **The order stores its own copy of the facts.** `order_items` keeps `product_name` and `price_at_purchase`, so editing or repricing a product never rewrites history.
+
+## Correctness under concurrency
+
+This is the part of the project with the most thought in it.
+
+- **Checkout is one transaction.** `POST /orders` reads the cart, decrements stock for every item, writes the order with price snapshots, and clears the cart. If any step fails, the whole thing rolls back and the customer is left with an untouched cart.
+- **Overselling is blocked twice.** The service checks stock before decrementing, and `Product` carries a `@Version` column, so two transactions that read the same stock row cannot both commit. The loser gets `409` with code `4003` instead of a silent overwrite.
+- **Order status changes are guarded the same way.** `Order` also carries `@Version`, so a cancellation and a shipment racing on the same order cannot both succeed.
+- **Transitions are explicit.** `PENDING → CONFIRMED | CANCELLED`, `CONFIRMED → SHIPPED | CANCELLED`, `SHIPPED → DELIVERED`. `DELIVERED` and `CANCELLED` are terminal. Anything else is rejected with `409` and code `3001`.
+- **Cancellation returns the stock** for every item in the order, in the same transaction as the status change.
+- **The database is the last line of defense.** Unique email, unique SKU, one cart per user and one row per product per cart are enforced by constraints, not only by service checks.
+- **Cart quantities are bounded per request** (1 to 1000) so a single call cannot create an absurd line item.
+
+**Not yet covered by automated tests:** the optimistic-locking behaviour and the state machine are verified by hand, including a manual run of 15 concurrent checkouts against a product with one unit left, which produced exactly one order and no negative stock. Concurrency tests are on the roadmap; until they exist, treat that evidence as manual.
+
+## Getting started
 
 ### Prerequisites
 
-- **JDK 21** or higher
-- **Docker** and **Docker Compose**
+- JDK 21 or newer
+- Docker with Compose (for PostgreSQL only)
 
-### 1. Clone the Repository
+### 1. Clone
 
 ```bash
 git clone https://github.com/abdalrahmanehab/spring-commerce.git
 cd spring-commerce
 ```
 
-### 2. Configure Environment
+### 2. Set the JWT secret
 
-Copy `.env.example` to `.env` and set a real JWT secret:
-
-```bash
-cp .env.example .env
-```
-
-`JWT_SECRET` is **required** and has no default; the application will not start without it. Use a strong random value, for example a 256-bit base64 secret:
+`JWT_SECRET` has no default, and the application will not start without it.
 
 ```bash
-openssl rand -base64 32
+echo "JWT_SECRET=$(openssl rand -base64 32)" > .env
 ```
 
-Export `JWT_SECRET` (or load `.env` through your IDE or run configuration) before starting the app.
+`.env` is git-ignored. Load it into your shell before starting the application, or paste the value into your IDE run configuration:
 
-Database settings are optional for local runs. They default to the Dockerized PostgreSQL instance and can be overridden through environment variables:
-
-- `DB_URL` (default `jdbc:postgresql://localhost:5433/springcommerce`)
-- `DB_USERNAME` (default `postgres`)
-- `DB_PASSWORD` (default matches the Docker Compose service)
+```bash
+export JWT_SECRET=$(cut -d= -f2- .env)
+```
 
 ### 3. Start PostgreSQL
 
@@ -133,126 +139,197 @@ Database settings are optional for local runs. They default to the Dockerized Po
 docker compose up -d
 ```
 
-> **Note:** The PostgreSQL container is mapped to host port `5433` to prevent port collisions with any existing local PostgreSQL instance.
+The container publishes PostgreSQL on host port `5433`, deliberately, so it cannot collide with a local installation on `5432`. Liquibase creates the schema on first start.
 
-### 4. Run the Application
+### 4. Run
 
 ```bash
 bash mvnw spring-boot:run
 ```
 
-(`bash mvnw` works even if the wrapper is not marked executable; alternatively run `chmod +x mvnw` once and use `./mvnw`. On Windows, use `mvnw.cmd`.)
+`bash mvnw` works even when the wrapper is not marked executable. On Windows use `mvnw.cmd`. The API is served at `http://localhost:8080/commerce`.
 
-The `local` profile is active by default. The API will be available at the base URL: `http://localhost:8080/commerce`
+### Admin access
 
-### Admin Access for Local Testing
-
-Registration always creates `CUSTOMER` accounts, and there is no seeded admin user. To try the admin endpoints locally, promote a registered user directly in the database:
+Registration always creates `CUSTOMER` accounts and there is no seeded admin. To exercise the admin endpoints locally, register an account and promote it:
 
 ```bash
 docker exec -it springcommerce-db psql -U postgres -d springcommerce \
-  -c "UPDATE users SET role = 'ADMIN' WHERE email = 'you@example.com';"
+  -c "UPDATE users SET role = 'ADMIN' WHERE email = 'admin@example.com';"
 ```
 
-## Demo Flow
+Log in after promoting, so the token and the reloaded authorities carry `ADMIN`. A seeded admin account is on the roadmap, so this manual step disappears soon.
 
-A quick end-to-end path through the API (all URLs are relative to `http://localhost:8080/commerce`):
+## Configuration
 
-1. **Register** a customer: `POST /api/v1/auth/register`
-2. **Log in**: `POST /api/v1/auth/login` and keep the returned JWT. Pass it as `Authorization: Bearer <token>` on every protected call.
-3. **Create a product** (admin account, see above): `POST /api/v1/products`
-4. **Add it to the cart**: `POST /api/v1/carts/items`
-5. **Check out**: `POST /api/v1/orders` creates the order, deducts stock, and clears the cart in one transaction.
-6. **Cancel the order** (admin): `PATCH /api/v1/orders/{orderId}/status` with `CANCELLED` restores the stock.
-7. **Verify**: `GET /api/v1/products/id/{id}` shows the restored quantity, and `GET /api/v1/orders` shows the cancelled order with its original price snapshots.
+Everything below has a working default for local development except `JWT_SECRET`.
 
-## Running Tests
+| Variable | Default | Purpose |
+| :--- | :--- | :--- |
+| `JWT_SECRET` | none (required) | HMAC key for signing tokens; use a 256-bit base64 value |
+| `DB_URL` | `jdbc:postgresql://localhost:5433/springcommerce` | JDBC URL |
+| `DB_USERNAME` | `postgres` | Database user |
+| `DB_PASSWORD` | `postgrespassword` | Database password, matches the Compose service |
+
+Other settings that matter when reading the code:
+
+| Property | Value | Why |
+| :--- | :--- | :--- |
+| `server.servlet.context-path` | `/commerce` | Every path in this README is relative to it |
+| `app.security.jwt.expiration` | `86400000` | 24 hour tokens |
+| `spring.jpa.hibernate.ddl-auto` | `validate` | Hibernate never changes the schema; Liquibase owns it |
+
+Profiles `local` (default), `dev`, and `test` change logging levels only, while `prod` also disables Swagger UI and `/v3/api-docs`. Activate one with `-Dspring-boot.run.profiles=<profile>` or `SPRING_PROFILES_ACTIVE`.
+
+## API reference
+
+**Interactive docs.** With the app running, open Swagger UI at `http://localhost:8080/commerce/swagger-ui.html` and the raw spec at `http://localhost:8080/commerce/v3/api-docs`. Click **Authorize** and paste the token from `/auth/login` to call protected endpoints. Swagger is disabled under the `prod` profile.
+
+Base URL: `http://localhost:8080/commerce/api/v1`
+
+For Postman testing, import `postman/spring-commerce.postman_collection.json` and configure the `baseUrl`, `token`, and `adminToken` variables.
+
+All protected endpoints expect `Authorization: Bearer <token>`. Errors use one envelope everywhere (see [Errors](#errors)).
+
+### Auth
+
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/auth/register` | Public | Register a customer account (role is always `CUSTOMER`) |
+| `POST` | `/auth/login` | Public | Authenticate and receive a JWT (24h) |
+
+### Users
+
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/users/me` | Authenticated | The caller's profile |
+| `GET` | `/users` | Admin | All users, paginated |
+| `GET` | `/users/{id}` | Admin | One user |
+| `DELETE` | `/users/{id}` | Admin | Delete a user |
+
+### Products
+
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/products` | Public | Paged catalog with optional `brand`, `minPrice`, `maxPrice` |
+| `GET` | `/products/id/{id}` | Public | One product |
+| `GET` | `/products/sku/{sku}` | Public | One product by SKU |
+| `POST` | `/products` | Admin | Create a product |
+| `PUT` | `/products/{id}` | Admin | Replace a product |
+| `DELETE` | `/products/{id}` | Admin | Delete a product |
+| `DELETE` | `/products` | Admin | Delete every product (destructive, meant for local resets) |
+
+Filtering is built with QueryDSL: `brand` matches case-insensitively, `minPrice` and `maxPrice` are inclusive, and any combination of them is optional.
+
+### Cart
+
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/carts` | Authenticated | The caller's cart with live totals |
+| `POST` | `/carts/items` | Authenticated | Add a product (quantity 1 to 1000 per call, merges with an existing line) |
+| `PUT` | `/carts/items/{productId}` | Authenticated | Set the quantity of a line |
+| `DELETE` | `/carts/items/{productId}` | Authenticated | Remove a line |
+| `DELETE` | `/carts` | Authenticated | Empty the cart |
+
+### Orders
+
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `POST` | `/orders` | Authenticated | Check out the current cart |
+| `GET` | `/orders` | Authenticated | The caller's orders, paginated |
+| `GET` | `/orders/{orderId}` | Owner or admin | One order |
+| `GET` | `/orders/user/{userId}` | Admin | Orders for a specific customer |
+| `GET` | `/orders/all` | Admin | Every order, paginated |
+| `PATCH` | `/orders/{orderId}/status` | Admin | Change status, including cancellation |
+
+### Pagination and sorting
+
+Paginated endpoints accept `page`, `size` and `sort`. Pages are zero-based, the default size is 10, and the maximum is 50.
+
+- Default sort: `createdAt,desc`.
+- Products accept `sort=id|price|name|createdAt`.
+- Users and orders accept `sort=id|createdAt`.
+- Any other field is rejected with `400` and code `1006` instead of reaching the persistence layer.
+
+Every paginated response uses the same envelope:
+
+```json
+{
+  "content": [ ],
+  "page": 0,
+  "size": 10,
+  "totalElements": 42,
+  "totalPages": 5,
+  "last": false
+}
+```
+
+### Errors
+
+Every handled failure, whether it comes from validation, a domain rule, the security filter chain or a bad JSON body, returns the same shape:
+
+```json
+{
+  "code": 2003,
+  "timestamp": "2026-12-10T18:11:25.288Z",
+  "body": {
+    "message": "InsufficientStockError",
+    "description": "Insufficient stock for product with ID: 42"
+  }
+}
+```
+
+`body` is a single object for most errors and an array of `{ "message": <field>, "description": <reason> }` for field validation, where `message` names the offending field.
+
+| Code | HTTP | Meaning |
+| :--- | :--- | :--- |
+| `1001` | 400 | Request body failed validation (one entry per field) |
+| `1002` | 400 | Path or query parameter failed validation |
+| `1004` | 404 | Resource not found |
+| `1005` | 400 | Malformed JSON or an invalid enum value |
+| `1006` | 400 | Sort field not in the whitelist |
+| `2001` | 409 | SKU already exists |
+| `2002` | 409 | Email already registered |
+| `2003` | 409 | Not enough stock for the requested quantity |
+| `3001` | 409 | Order status transition not allowed |
+| `3002` | 400 | Checkout attempted with an empty cart |
+| `4003` | 409 | Concurrent update detected (optimistic lock), retry |
+| `4010` | 401 | Missing or invalid token |
+| `4011` | 401 | Wrong email or password |
+| `4030` | 403 | Authenticated but not allowed (role or ownership) |
+
+## Testing
 
 ```bash
 bash mvnw test
 ```
 
-The current suite is a Spring Boot context-load smoke test, so it needs the same prerequisites as running the app: PostgreSQL up (`docker compose up -d`) and `JWT_SECRET` set in the environment. Broader integration and concurrency tests are on the roadmap below.
+The suite currently contains a single Spring Boot context-load test, and it needs the same prerequisites as running the application: PostgreSQL up and `JWT_SECRET` set. It proves the context wires, nothing more.
 
-## API Testing
+Testing is the largest gap in this project and the next thing on the roadmap: Mockito unit tests around the services, MockMvc tests for the security and validation rules, and Testcontainers integration tests, including a concurrency test that fires parallel checkouts at a product with one unit left and asserts exactly one order and no negative stock.
 
-This repository includes a ready-to-use Postman collection.
+## Design decisions and tradeoffs
 
-1. Import `postman/spring-commerce.postman_collection.json` into Postman.
-2. The collection defines its own **collection variables** (`baseUrl`, `token`, `customerToken`, `adminToken`, `userId`, `productId`, `orderId`). Set `baseUrl` to `http://localhost:8080/commerce`.
-3. Register or log in via `/api/v1/auth/login` and paste the returned JWT into the `token` variable (or use `customerToken` / `adminToken` to keep roles separate). Protected requests send it as a `Bearer` token in the `Authorization` header.
-
-## API Endpoints
-
-### Auth Module
-
-| Method | Endpoint | Access | Description |
-| :--- | :--- | :--- | :--- |
-| `POST` | `/api/v1/auth/register` | Public | Register a new user account (always `CUSTOMER`) |
-| `POST` | `/api/v1/auth/login` | Public | Authenticate and receive a JWT token |
-
-### User Module
-
-| Method | Endpoint | Access | Description |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/api/v1/users/me` | Authenticated | Retrieve the current authenticated user's profile |
-| `GET` | `/api/v1/users` | Admin | Retrieve all users (paginated) |
-| `GET` | `/api/v1/users/{id}` | Admin | Retrieve a user by ID |
-| `DELETE` | `/api/v1/users/{id}` | Admin | Delete a user by ID |
-
-### Product Module
-
-| Method | Endpoint | Access | Description |
-| :--- | :--- | :--- | :--- |
-| `POST` | `/api/v1/products` | Admin | Create a new product |
-| `GET` | `/api/v1/products` | Public | Retrieve products (paginated; optional `brand`, `minPrice`, `maxPrice`, `sort`) |
-| `GET` | `/api/v1/products/id/{id}` | Public | Retrieve a product by ID |
-| `GET` | `/api/v1/products/sku/{sku}` | Public | Retrieve a product by SKU |
-| `PUT` | `/api/v1/products/{id}` | Admin | Update an existing product |
-| `DELETE` | `/api/v1/products/{id}` | Admin | Delete a product by ID |
-| `DELETE` | `/api/v1/products` | Admin | Delete all products |
-
-### Cart Module
-
-| Method | Endpoint | Access | Description |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/api/v1/carts` | Authenticated | Retrieve the current user's cart |
-| `POST` | `/api/v1/carts/items` | Authenticated | Add an item to the cart (quantity 1-1000 per request) |
-| `PUT` | `/api/v1/carts/items/{productId}` | Authenticated | Update item quantity in the cart |
-| `DELETE` | `/api/v1/carts/items/{productId}` | Authenticated | Remove an item from the cart |
-| `DELETE` | `/api/v1/carts` | Authenticated | Clear all items from the cart |
-
-### Order Module
-
-| Method | Endpoint | Access | Description |
-| :--- | :--- | :--- | :--- |
-| `POST` | `/api/v1/orders` | Authenticated | Place an order from the current user's cart |
-| `GET` | `/api/v1/orders` | Authenticated | Retrieve the current user's order history (paginated) |
-| `GET` | `/api/v1/orders/{orderId}` | Owner / Admin | Retrieve an order by ID |
-| `GET` | `/api/v1/orders/user/{userId}` | Admin | Retrieve orders for a specific user (paginated) |
-| `PATCH` | `/api/v1/orders/{orderId}/status` | Admin | Update order status (including cancellation) |
-
-### Pagination and Sorting
-
-Paginated endpoints accept `page`, `size`, and `sort` query parameters. Pages are zero-based; the defaults are `page=0`, `size=10`, and `sort=createdAt,desc`. For example, `/api/v1/products?page=0&size=20&sort=price,asc` returns the first 20 products ordered by price. Product sorting supports `id`, `price`, `name`, and `createdAt`; user and order sorting supports `id` and `createdAt`. Unsupported sort fields are rejected.
-
-## Profiles
-
-Activate a specific profile via `-Dspring-boot.run.profiles=<profile>` or `SPRING_PROFILES_ACTIVE`:
-
-- **`local`** - Default profile. Connects to the Dockerized PostgreSQL instance (`localhost:5433`).
-- **`dev`**, **`prod`**, **`test`** - Currently contain logging/environment overrides only; all modules use Spring Data JPA with PostgreSQL.
-
+| Decision | Why | What it costs |
+| :--- | :--- | :--- |
+| Modular monolith instead of microservices | One deployable, one database, no distributed transactions to reason about at this size | Module boundaries are conventions, not enforced at compile time |
+| Snapshot prices on order items | Order history must never change when the catalog does | Slightly denormalized data |
+| Optimistic locking instead of pessimistic | No long-held row locks, and conflicts surface as a clear `409` | Clients must retry on `4003` |
+| Stock changes only through `ProductService` | One place where inventory rules live | Every future caller has to go through it |
+| JWT carries identity, not authority | The filter reloads the user and roles from the database each request, so a role change takes effect immediately | One extra query per authenticated request |
+| Whitelisted sort fields | Prevents clients from sorting on arbitrary entity properties | New sortable fields need a one-line change |
+| Liquibase instead of `ddl-auto` | Migrations are reviewable and replayable | More files to maintain per change |
+| Uniform error envelope with numeric codes | Clients branch on a stable code, not on a message string | One extra mapping layer |
+| Ownership checks in the controller layer | `CurrentUser` makes the check impossible to forget on a new endpoint | Services stay unaware of the caller |
 
 ## Roadmap
 
-- [x] Product, User, Cart, and Order modules
+- [x] Product, user, cart and order modules
 - [x] JWT authentication and role-based authorization
-- [x] Optimistic locking on products and orders, input validation hardening, externalized DB credentials
-- [ ] Idempotent checkout, so client retries or double-clicks cannot create duplicate orders or double-deduct stock
-- [ ] Security integration tests (role enforcement and IDOR checks)
-- [x] Pagination, sort validation, and QueryDSL product filtering
-- [ ] OpenAPI / Swagger documentation
-- [ ] Integration tests with Testcontainers and a concurrency test for overselling
-- [ ] CI pipeline with GitHub Actions
-- [ ] Semantic product search with Spring AI (deferred; not a current priority)
+- [x] Transactional checkout, optimistic locking, order state machine
+- [x] Pagination, sort validation, QueryDSL product filtering
+- [x] OpenAPI / Swagger documentation with JWT authorization
+- [ ] Unit, MockMvc and Testcontainers tests, including the overselling concurrency test
+- [ ] GitHub Actions CI running the test suite on every pull request
+- [ ] Dockerfile and a Compose stack that runs the API alongside PostgreSQL
+- [ ] Idempotent checkout so a retried request cannot create a second order
